@@ -1,0 +1,6 @@
+{
+  "name": "EtherLink",
+  "description": "Native Android USB Ethernet internet manager with live link monitoring, diagnostics, speed testing, and guided Wi-Fi hotspot sharing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

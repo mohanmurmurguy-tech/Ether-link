@@ -1,0 +1,50 @@
+<resources>
+    <string name="app_name">EtherLink</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_speed_test">Speed Test</string>
+    <string name="nav_sharing">Sharing</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Status Labels -->
+    <string name="status_connected">Connected</string>
+    <string name="status_link_only">No Internet</string>
+    <string name="status_disconnected">Disconnected</string>
+    <string name="status_connecting">Validating…</string>
+    <string name="status_internet_validated">Validated</string>
+    <string name="status_internet_unvalidated">Unvalidated</string>
+    <string name="status_internet_unavailable">Unavailable</string>
+
+    <!-- Home Dashboard -->
+    <string name="home_subtitle">USB Ethernet Internet Manager</string>
+    <string name="card_ethernet_status">Ethernet Status</string>
+    <string name="card_internet_status">Internet Status</string>
+    <string name="card_default_network">Default Network</string>
+    <string name="card_download_speed">Download</string>
+    <string name="card_upload_speed">Upload</string>
+    <string name="card_latency">Latency</string>
+    <string name="card_ip_address">IP Address</string>
+    <string name="card_diagnostics">Diagnostics</string>
+    <string name="action_run_diagnostics">Diagnostics</string>
+    <string name="action_live_monitor">Live Monitor</string>
+    <string name="action_network_manager">Networks</string>
+    <string name="action_history">History</string>
+    <string name="action_open_settings">System Settings</string>
+    <string name="action_refresh">Refresh</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_monitor_name">Link Monitoring</string>
+    <string name="notif_channel_monitor_desc">Continuous USB Ethernet connection status alerts</string>
+    <string name="notif_channel_alert_name">Adapter Alerts</string>
+    <string name="notif_channel_alert_desc">Alerts when a USB Ethernet adapter disconnects or loses internet</string>
+    <string name="notif_monitoring_title">EtherLink Monitor Active</string>
+    <string name="notif_stop_action">Stop</string>
+
+    <!-- Error & Guidance -->
+    <string name="error_no_ethernet_title">No USB Ethernet Detected</string>
+    <string name="error_no_ethernet_desc">Connect Router → RJ45 Cable → USB-C Gigabit Adapter → Android device.</string>
+    <string name="note_app_scoped">Network binding applies only to EtherLink operations and cannot override Android\'s system-wide default route.</string>
+    <string name="note_hotspot_settings">Non-root Android apps cannot bypass protected tethering permissions. Use Hotspot Settings to enable sharing.</string>
+</resources>

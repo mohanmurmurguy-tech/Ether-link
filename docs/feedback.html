@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EtherLink Beta — Tester Feedback</title>
+  <style>
+    :root {
+      --bg: #07101f;
+      --card: #0f1b30;
+      --border: #203354;
+      --text: #eef6ff;
+      --muted: #98b2cf;
+      --accent: #00d9f5;
+      --accent-dark: #002330;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 560px; margin: 0 auto; }
+    .header {
+      padding: 18px 20px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #0d2240, #0a1628);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      border: 1px solid rgba(0, 217, 245, 0.45);
+      background: rgba(0, 217, 245, 0.08);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    .sub { margin: 0; font-size: 13px; color: var(--muted); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    label.q {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+    .req { color: var(--accent); }
+    input[type="text"], select, textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 78px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .rating {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    .rate-btn {
+      padding: 10px 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .rate-btn.active {
+      background: var(--accent);
+      color: var(--accent-dark);
+      border-color: var(--accent);
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip input { display: none; }
+    .chip.checked {
+      border-color: var(--accent);
+      background: rgba(0, 217, 245, 0.14);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .actions {
+      display: grid;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .btn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-wa { background: #22c55e; color: #052e16; }
+    .btn-mail { background: var(--accent); color: var(--accent-dark); }
+    .btn-copy {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      margin: 14px 0 6px;
+    }
+    .note a { color: var(--accent); text-decoration: none; }
+    .toast {
+      display: none;
+      margin-top: 8px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(34, 197, 94, 0.5);
+      color: #86efac;
+      font-size: 13px;
+      text-align: center;
+    }
+    .err {
+      display: none;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div class="badge">CLOSED BETA · 14-DAY TEST</div>
+      <h1>EtherLink Tester Feedback</h1>
+      <p class="sub">Takes under 45 seconds. Thank you for testing and keeping EtherLink installed for 14 days!</p>
+    </div>
+
+    <div id="errBox" class="err"></div>
+
+    <div class="card">
+      <label class="q" for="name">1. Your Name (optional)</label>
+      <input id="name" type="text" placeholder="e.g., Arjun" />
+    </div>
+
+    <div class="card">
+      <label class="q" for="device">2. Device Model &amp; Android Version <span class="req">*</span></label>
+      <input id="device" type="text" placeholder="e.g., Redmi Note 12 / Android 14" />
+    </div>
+
+    <div class="card">
+      <label class="q">3. Overall Rating <span class="req">*</span></label>
+      <div class="rating" id="ratingGroup">
+        <button type="button" class="rate-btn" data-val="1">1</button>
+        <button type="button" class="rate-btn" data-val="2">2</button>
+        <button type="button" class="rate-btn" data-val="3">3</button>
+        <button type="button" class="rate-btn active" data-val="4">4</button>
+        <button type="button" class="rate-btn" data-val="5">5</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="q">4. Features You Tested (tap all that apply)</label>
+      <div class="chips" id="featuresGroup">
+        <label class="chip"><input type="checkbox" value="Home Dashboard" />Home Dashboard</label>
+        <label class="chip"><input type="checkbox" value="Ethernet Details" />Ethernet Details</label>
+        <label class="chip"><input type="checkbox" value="Diagnostics" />Diagnostics</label>
+        <label class="chip"><input type="checkbox" value="Speed Test" />Speed Test</label>
+        <label class="chip"><input type="checkbox" value="History Log" />History Log</label>
+        <label class="chip"><input type="checkbox" value="Live Monitor" />Live Monitor</label>
+        <label class="chip"><input type="checkbox" value="Hotspot Sharing" />Hotspot Sharing</label>
+        <label class="chip"><input type="checkbox" value="Settings (Dark/Light)" />Settings (Dark/Light)</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="q" for="ui">5. UI, Readability &amp; Dark/Light Mode</label>
+      <select id="ui">
+        <option>Clean &amp; easy to read in both modes</option>
+        <option>Some text/button overlaps or cut off</option>
+        <option>Contrast or font size needs improvement</option>
+        <option>Did not switch themes yet</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <label class="q" for="net">6. Speed Test &amp; Diagnostics</label>
+      <select id="net">
+        <option>Both worked smoothly</option>
+        <option>HTTP showed warning/error (HTTPS passed)</option>
+        <option>Slow, stuck, or failed to load</option>
+        <option>Did not test yet</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <label class="q" for="notif">7. Live Monitor Notification &amp; Stop Button</label>
+      <select id="notif">
+        <option>Appeared properly &amp; Stop closed it instantly</option>
+        <option>Phone battery saver killed the notification</option>
+        <option>Did not appear / permission issue</option>
+        <option>Did not test yet</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <label class="q" for="stability">8. Crashes, Freezes or Lag</label>
+      <select id="stability">
+        <option>Zero crashes or lag</option>
+        <option>Minor lag on one screen</option>
+        <option>App crashed / closed unexpectedly</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <label class="q" for="bugs">9. Any Bug Details? (optional)</label>
+      <textarea id="bugs" placeholder="Describe any bug, screen name, or issue..."></textarea>
+    </div>
+
+    <div class="card">
+      <label class="q" for="wish">10. One Improvement / Feature Wish for v1.1 (optional)</label>
+      <textarea id="wish" placeholder="Any suggestion to make EtherLink better..."></textarea>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn btn-mail" id="sendEmailBtn">Send Feedback via Email</button>
+      <button type="button" class="btn btn-wa" id="sendWaBtn">Send Feedback via WhatsApp</button>
+      <button type="button" class="btn btn-copy" id="copyBtn">Copy Feedback Text</button>
+    </div>
+    <div id="toast" class="toast"></div>
+
+    <p class="note">
+      Developer contact: <a href="mailto:mohancsgactvm@gmail.com">mohancsgactvm@gmail.com</a> ·
+      <a href="https://mohanmurmurguy-tech.github.io/Ether-link/">Privacy Policy</a>
+    </p>
+  </div>
+
+  <script>
+    let selectedRating = '4';
+
+    document.querySelectorAll('.rate-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedRating = btn.dataset.val;
+        document.querySelectorAll('.rate-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('#featuresGroup .chip').forEach(chip => {
+      const cb = chip.querySelector('input');
+      chip.addEventListener('click', () => {
+        setTimeout(() => chip.classList.toggle('checked', cb.checked), 0);
+      });
+    });
+
+    function buildReport() {
+      const device = document.getElementById('device').value.trim();
+      const err = document.getElementById('errBox');
+      if (!device) {
+        err.textContent = 'Please enter your Device Model & Android Version (Question 2).';
+        err.style.display = 'block';
+        document.getElementById('device').focus();
+        return null;
+      }
+      err.style.display = 'none';
+
+      const name = document.getElementById('name').value.trim() || 'Anonymous Tester';
+      const features = Array.from(document.querySelectorAll('#featuresGroup input:checked'))
+        .map(el => el.value).join(', ') || 'None selected';
+      const ui = document.getElementById('ui').value;
+      const net = document.getElementById('net').value;
+      const notif = document.getElementById('notif').value;
+      const stability = document.getElementById('stability').value;
+      const bugs = document.getElementById('bugs').value.trim() || 'None';
+      const wish = document.getElementById('wish').value.trim() || 'None';
+
+      return [
+        'EtherLink Closed Beta Feedback',
+        '------------------------------',
+        `Name: ${name}`,
+        `Device/Android: ${device}`,
+        `Rating: ${selectedRating}/5`,
+        `Features Tested: ${features}`,
+        `UI & Theme: ${ui}`,
+        `Speed Test & Diagnostics: ${net}`,
+        `Live Monitor: ${notif}`,
+        `Stability: ${stability}`,
+        `Bug Details: ${bugs}`,
+        `v1.1 Suggestion: ${wish}`
+      ].join('\n');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 3500);
+    }
+
+    document.getElementById('sendEmailBtn').addEventListener('click', () => {
+      const report = buildReport();
+      if (!report) return;
+      const subject = encodeURIComponent('EtherLink Beta Feedback');
+      const body = encodeURIComponent(report);
+      window.location.href = `mailto:mohancsgactvm@gmail.com?subject=${subject}&body=${body}`;
+    });
+
+    document.getElementById('sendWaBtn').addEventListener('click', () => {
+      const report = buildReport();
+      if (!report) return;
+      window.open(`https://wa.me/?text=${encodeURIComponent(report)}`, '_blank', 'noopener');
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const report = buildReport();
+      if (!report) return;
+      try {
+        await navigator.clipboard.writeText(report);
+        showToast('Feedback copied! Paste it in WhatsApp or Email.');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = report;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Feedback copied! Paste it in WhatsApp or Email.');
+      }
+    });
+  </script>
+</body>
+</html>

@@ -49,7 +49,7 @@ object LinkPropertiesParser {
         }
 
         val routes = linkProperties.routes.mapNotNull { route ->
-            val dest = route.destination?.toString() ?: return@mapNotNull null
+            val dest = route.destination.toString()
             val gw = route.gateway?.hostAddress?.takeIf {
                 it.isNotBlank() && it != "0.0.0.0" && it != "::"
             }

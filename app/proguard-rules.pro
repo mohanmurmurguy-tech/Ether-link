@@ -12,10 +12,32 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve line numbers and hide original source file names for readable Play Console crash traces.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Room Database & Entities (keep generated implementations & schema fields)
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
+-keep @androidx.room.Entity class *
+-keepclassmembers @androidx.room.Entity class * {
+    <fields>;
+    <init>(...);
+}
+-dontwarn androidx.room.paging.**
+
+# OkHttp / Okio optional platform dependencies
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# DataStore & Coroutines
+-dontwarn kotlinx.coroutines.debug.**
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}
+

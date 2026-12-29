@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,11 +38,11 @@ import com.example.domain.model.NetworkMetrics
 import com.example.domain.model.TrafficScope
 import com.example.presentation.components.BadgeTone
 import com.example.presentation.components.EtherCard
+import com.example.presentation.components.ExpandableOptionCard
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.LiveTrafficChart
 import com.example.presentation.components.MetricCard
 import com.example.presentation.components.ScreenTopBar
-import com.example.presentation.components.SectionHeader
 import com.example.presentation.components.StatusPill
 
 @Composable
@@ -58,7 +59,7 @@ fun LiveMonitorScreen(
     ) {
         ScreenTopBar(
             title = "Live Monitor",
-            subtitle = "Real TrafficStats throughput & session counters",
+            subtitle = "Real-time traffic & session uptime",
             onBack = onBack,
             trailing = {
                 IconButton(
@@ -76,36 +77,24 @@ fun LiveMonitorScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Scope Selector Chips
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(TrafficScope.entries) { scope ->
-                            FilterChip(
-                                selected = metrics.scope == scope,
-                                onClick = { onSelectScope(scope) },
-                                label = { Text(scope.label) },
-                                modifier = Modifier.testTag("scope_chip_${scope.name.lowercase()}")
-                            )
-                        }
-                    }
-                    if (!metrics.statusNote.isNullOrBlank()) {
-                        Text(
-                            text = metrics.statusNote,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(TrafficScope.entries) { scope ->
+                        FilterChip(
+                            selected = metrics.scope == scope,
+                            onClick = { onSelectScope(scope) },
+                            label = { Text(scope.label) },
+                            modifier = Modifier.testTag("scope_chip_${scope.name.lowercase()}")
                         )
                     }
                 }
             }
 
-            // Live Chart Card
             item {
-                EtherCard {
+                EtherCard(cornerRadius = 22.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -123,26 +112,25 @@ fun LiveMonitorScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        StatusPill(text = metrics.scope.label, tone = BadgeTone.ACCENT)
+                        StatusPill(text = metrics.scope.label, tone = BadgeTone.ACCENT, pulse = true)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     LiveTrafficChart(
                         samples = metrics.samples,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(180.dp)
+                            .height(186.dp)
                     )
                 }
             }
 
-            // Rates Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     MetricCard(
-                        label = "Download Rate",
+                        label = "Download",
                         value = Formatters.formatRateBps(metrics.downloadBytesPerSec),
                         icon = Icons.Filled.ArrowDownward,
                         accent = MaterialTheme.colorScheme.primary,
@@ -150,7 +138,7 @@ fun LiveMonitorScreen(
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
-                        label = "Upload Rate",
+                        label = "Upload",
                         value = Formatters.formatRateBps(metrics.uploadBytesPerSec),
                         icon = Icons.Filled.ArrowUpward,
                         accent = MaterialTheme.colorScheme.secondary,
@@ -160,14 +148,13 @@ fun LiveMonitorScreen(
                 }
             }
 
-            // Session Totals & Uptime
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     MetricCard(
-                        label = "Ethernet Uptime",
+                        label = "Uptime",
                         value = Formatters.formatDuration(metrics.uptimeMs),
                         icon = Icons.Filled.Timer,
                         accent = MaterialTheme.colorScheme.tertiary,
@@ -175,7 +162,7 @@ fun LiveMonitorScreen(
                         modifier = Modifier.weight(1f)
                     )
                     MetricCard(
-                        label = "Network Changes",
+                        label = "Route Changes",
                         value = metrics.networkChangeCount.toString(),
                         icon = Icons.Filled.SwapHoriz,
                         accent = MaterialTheme.colorScheme.primary,
@@ -185,10 +172,13 @@ fun LiveMonitorScreen(
                 }
             }
 
-            // Detailed Byte Breakdown
-            item { SectionHeader(title = "Byte Counters (${metrics.scope.label})") }
             item {
-                EtherCard {
+                ExpandableOptionCard(
+                    title = "Detailed Byte Counters",
+                    subtitle = "Boot totals, session RX/TX & TrafficStats status",
+                    icon = Icons.Filled.Tune,
+                    initiallyExpanded = false
+                ) {
                     InfoKeyValueRow("Total Received (boot)", Formatters.formatBytes(metrics.totalReceivedBytes))
                     InfoKeyValueRow("Total Transmitted (boot)", Formatters.formatBytes(metrics.totalTransmittedBytes))
                     InfoKeyValueRow("Session Received", Formatters.formatBytes(metrics.sessionReceivedBytes))
@@ -196,6 +186,14 @@ fun LiveMonitorScreen(
                     InfoKeyValueRow("EtherLink App RX", Formatters.formatBytes(metrics.appReceivedBytes))
                     InfoKeyValueRow("EtherLink App TX", Formatters.formatBytes(metrics.appTransmittedBytes))
                     InfoKeyValueRow("TrafficStats Support", if (metrics.isSupported) "Supported" else "Unsupported")
+                    if (!metrics.statusNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = metrics.statusNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(

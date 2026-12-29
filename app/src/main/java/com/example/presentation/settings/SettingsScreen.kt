@@ -15,9 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +44,7 @@ import com.example.core.common.SystemSettingsNavigator
 import com.example.core.permissions.NotificationPermissionHelper
 import com.example.domain.model.AppPreferences
 import com.example.presentation.components.EtherCard
+import com.example.presentation.components.ExpandableOptionCard
 import com.example.presentation.components.ScreenTopBar
 import com.example.presentation.components.SectionHeader
 import com.example.service.NetworkMonitoringService
@@ -82,29 +89,32 @@ fun SettingsScreen(
     ) {
         ScreenTopBar(
             title = "Settings",
-            subtitle = "Network binding, endpoints, monitoring & preferences"
+            subtitle = "Simple defaults, advanced options below"
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Network Preferences
-            item { SectionHeader(title = "Network Behavior") }
+            // Simple Primary Preferences
+            item { SectionHeader(title = "PREFERENCES") }
             item {
                 EtherCard {
                     SettingSwitchRow(
-                        title = "Prefer Ethernet for app operations",
-                        subtitle = "Bind speed tests and diagnostics to Ethernet Network when available. Does not change system-wide default routing.",
+                        title = "Prefer Ethernet",
+                        subtitle = "Bind Speed Test & Diagnostics to Ethernet when connected",
                         checked = preferences.preferEthernetForAppOps,
                         onCheckedChange = onPreferEthernetChanged,
                         testTag = "setting_prefer_ethernet"
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
                     SettingSwitchRow(
-                        title = "Dark telemetry theme",
-                        subtitle = "Use midnight navy and cyan palette (recommended).",
+                        title = "Dark Theme",
+                        subtitle = "Midnight navy & cyan appearance",
                         checked = preferences.useDarkTheme,
                         onCheckedChange = onDarkThemeChanged,
                         testTag = "setting_dark_theme"
@@ -112,13 +122,17 @@ fun SettingsScreen(
                 }
             }
 
-            // Monitoring Service
-            item { SectionHeader(title = "Background Link Monitoring") }
+            // Expandable Monitoring Options
             item {
-                EtherCard {
+                ExpandableOptionCard(
+                    title = "Background Monitoring",
+                    subtitle = if (preferences.continuousMonitoringEnabled) "Active • ${preferences.monitorRefreshIntervalSec}s refresh" else "Off • Optional live status bar",
+                    icon = Icons.Filled.Notifications,
+                    initiallyExpanded = false
+                ) {
                     SettingSwitchRow(
                         title = "Continuous foreground monitor",
-                        subtitle = "Shows a persistent notification tracking Ethernet link status and adapter disconnects.",
+                        subtitle = "Persistent notification with Stop button",
                         checked = preferences.continuousMonitoringEnabled,
                         onCheckedChange = { enable ->
                             if (enable) {
@@ -147,14 +161,14 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     SettingSwitchRow(
                         title = "Adapter disconnect alerts",
-                        subtitle = "Post a high-priority notification if Ethernet drops while monitoring.",
+                        subtitle = "Alert when USB Ethernet link drops",
                         checked = preferences.disconnectAlertsEnabled,
                         onCheckedChange = onDisconnectAlertsChanged,
                         testTag = "setting_disconnect_alerts"
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Live monitor refresh interval",
+                        text = "Refresh interval",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -169,7 +183,7 @@ fun SettingsScreen(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     TextButton(
                         onClick = { SystemSettingsNavigator.openAppNotificationSettings(context) },
                         modifier = Modifier.testTag("setting_notification_settings_button")
@@ -179,15 +193,20 @@ fun SettingsScreen(
                 }
             }
 
-            // Diagnostics & Speed Test Endpoints
-            item { SectionHeader(title = "Diagnostics & Speed Test Endpoints") }
+            // Expandable Advanced Endpoints
             item {
-                EtherCard {
+                ExpandableOptionCard(
+                    title = "Advanced Endpoints",
+                    subtitle = "Diagnostic domain & custom speed-test URLs",
+                    icon = Icons.Filled.Tune,
+                    initiallyExpanded = false
+                ) {
                     OutlinedTextField(
                         value = domainText,
                         onValueChange = { domainText = it },
                         label = { Text("Diagnostic target domain") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("setting_diagnostic_domain_input")
@@ -195,12 +214,13 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = { onDiagnosticDomainSaved(domainText) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(44.dp)
                             .testTag("setting_save_domain_button")
                     ) {
-                        Text("Save Diagnostic Domain")
+                        Text("Save Domain")
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     OutlinedTextField(
@@ -209,6 +229,7 @@ fun SettingsScreen(
                         label = { Text("Custom download URL (optional)") },
                         placeholder = { Text("https://your-server/test-25mb.bin") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("setting_custom_dl_input")
@@ -220,6 +241,7 @@ fun SettingsScreen(
                         label = { Text("Custom upload URL (optional)") },
                         placeholder = { Text("https://your-server/upload") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("setting_custom_ul_input")
@@ -227,9 +249,10 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { onCustomUrlsSaved(customDlText, customUlText) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(44.dp)
                             .testTag("setting_save_custom_urls_button")
                     ) {
                         Text("Save Custom Endpoints")
@@ -237,38 +260,36 @@ fun SettingsScreen(
                 }
             }
 
-            // Physical Device Test Checklist
-            item { SectionHeader(title = "Physical Device Test Checklist") }
+            // Expandable Hardware Checklist
             item {
-                EtherCard {
-                    Text(
-                        text = "Hardware verification requires a physical Android phone and accessories (never simulated in emulators):",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+                ExpandableOptionCard(
+                    title = "Hardware Test Checklist",
+                    subtitle = "7-step physical USB Ethernet adapter verification",
+                    icon = Icons.Filled.Checklist,
+                    initiallyExpanded = false
+                ) {
                     val checklist = listOf(
-                        "1. Plug USB-C Gigabit Ethernet adapter (RTL8153 / AX88179) into phone.",
-                        "2. Connect working RJ45 cable to a DHCP-enabled router LAN port.",
-                        "3. Confirm EtherLink shows Connected + real IPv4, gateway, and DNS.",
+                        "1. Plug USB-C Gigabit adapter (RTL8153 / AX88179) into phone.",
+                        "2. Connect working RJ45 cable to a DHCP router LAN port.",
+                        "3. Confirm EtherLink shows Connected + real IPv4, gateway & DNS.",
                         "4. Run Diagnostics & Speed Test bound to Ethernet.",
-                        "5. Enable Android Wi-Fi Hotspot in Settings while keeping Ethernet active.",
-                        "6. Connect a second client device and verify internet browsing.",
-                        "7. Unplug & replug the USB adapter to verify recovery and disconnect alerts."
+                        "5. Enable Android Wi-Fi Hotspot while keeping Ethernet active.",
+                        "6. Connect a second device and verify internet browsing.",
+                        "7. Unplug & replug adapter to verify disconnect alerts."
                     )
                     checklist.forEach { line ->
                         Text(
                             text = line,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(vertical = 2.dp)
+                            modifier = Modifier.padding(vertical = 3.dp)
                         )
                     }
                 }
             }
 
-            // Local History Management
-            item { SectionHeader(title = "Local Database & History") }
+            // Data & History Row
+            item { SectionHeader(title = "DATA") }
             item {
                 EtherCard {
                     Row(
@@ -277,24 +298,35 @@ fun SettingsScreen(
                     ) {
                         OutlinedButton(
                             onClick = onOpenHistory,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                                 .testTag("setting_open_history_button")
                         ) {
                             Text("View History")
                         }
                         OutlinedButton(
                             onClick = { showClearDialog = true },
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(48.dp)
+                                .height(46.dp)
                                 .testTag("setting_clear_history_button")
                         ) {
-                            Text("Clear Data")
+                            Text("Clear Data", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
+            }
+
+            item {
+                Text(
+                    text = "EtherLink v1.1 • Local storage only • Zero tracking",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
         }
     }

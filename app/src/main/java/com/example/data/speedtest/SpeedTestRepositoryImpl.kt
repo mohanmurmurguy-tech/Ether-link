@@ -18,6 +18,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,8 +26,11 @@ import okhttp3.RequestBody
 import okio.BufferedSink
 import java.io.IOException
 import java.net.InetAddress
+import java.net.SocketTimeoutException
+import java.net.UnknownServiceException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 class SpeedTestRepositoryImpl(
@@ -41,7 +45,7 @@ class SpeedTestRepositoryImpl(
             downloadUrl = "https://speed.cloudflare.com/__down?bytes=25000000",
             uploadUrl = "https://speed.cloudflare.com/__up",
             supportsUpload = true,
-            description = "Anycast HTTPS benchmark (25 MB download, 5 MB upload)"
+            description = "Anycast HTTPS benchmark (25 MB download, 4 MB upload)"
         ),
         SpeedTestServer(
             id = "cloudflare_light",
@@ -84,64 +88,39 @@ class SpeedTestRepositoryImpl(
         val uploadUrl = if (server.id == "custom") customUploadUrl.trim() else server.uploadUrl
         val pingUrl = if (server.id == "custom") downloadUrl else server.pingUrl
 
-        if (downloadUrl.isBlank()) {
-            val message = if (server.id == "custom") {
+        val urlValidationError = when {
+            downloadUrl.isBlank() -> if (server.id == "custom") {
                 "No custom speed-test URL configured. Set one in Settings or select Cloudflare."
             } else {
                 "Speed-test backend URL is missing."
             }
-            val failResult = SpeedTestResult(
-                timestampMs = startedAtMs,
-                transportUsed = transportLabel,
+            downloadUrl.toHttpUrlOrNull() == null -> {
+                "Invalid download URL. Use a valid http:// or https:// endpoint."
+            }
+            uploadUrl.isNotBlank() && uploadUrl.toHttpUrlOrNull() == null -> {
+                "Invalid upload URL. Use a valid http:// or https:// endpoint or leave blank."
+            }
+            else -> null
+        }
+
+        if (urlValidationError != null) {
+            return@withContext emitFailedResult(
+                startedAtMs = startedAtMs,
+                transportLabel = transportLabel,
                 boundToEthernet = boundToEthernet,
                 serverName = server.name,
-                downloadMbps = null,
-                uploadMbps = null,
-                latencyMs = null,
-                jitterMs = null,
-                packetLossPercent = null,
-                durationMs = System.currentTimeMillis() - startedAtMs,
-                bytesDownloaded = 0L,
-                bytesUploaded = 0L,
-                status = "FAILED",
-                errorMessage = message
+                message = urlValidationError
             )
-            _progress.value = SpeedTestProgress(
-                phase = SpeedTestPhase.FAILED,
-                activeServerName = server.name,
-                activeTransport = transportLabel,
-                result = failResult,
-                errorMessage = message
-            )
-            return@withContext failResult
         }
 
         if (selectedNetwork == null) {
-            val message = "No active network available to run speed test."
-            val failResult = SpeedTestResult(
-                timestampMs = startedAtMs,
-                transportUsed = transportLabel,
+            return@withContext emitFailedResult(
+                startedAtMs = startedAtMs,
+                transportLabel = transportLabel,
                 boundToEthernet = false,
                 serverName = server.name,
-                downloadMbps = null,
-                uploadMbps = null,
-                latencyMs = null,
-                jitterMs = null,
-                packetLossPercent = null,
-                durationMs = System.currentTimeMillis() - startedAtMs,
-                bytesDownloaded = 0L,
-                bytesUploaded = 0L,
-                status = "FAILED",
-                errorMessage = message
+                message = "No active network available to run speed test."
             )
-            _progress.value = SpeedTestProgress(
-                phase = SpeedTestPhase.FAILED,
-                activeServerName = server.name,
-                activeTransport = transportLabel,
-                result = failResult,
-                errorMessage = message
-            )
-            return@withContext failResult
         }
 
         val client = buildClientForNetwork(selectedNetwork)
@@ -152,17 +131,38 @@ class SpeedTestRepositoryImpl(
         var lossPct: Double? = null
         var downloadMbps: Double? = null
         var uploadMbps: Double? = null
+        var uploadErrorMessage: String? = null
         var totalDownloaded = 0L
         var totalUploaded = 0L
 
         try {
-            // Phase 1: Latency & Jitter (5 real HTTP requests)
+            // Phase 1: Latency & Jitter (1 warm-up HEAD excluded from stats + 5 warmed probes)
             _progress.value = SpeedTestProgress(
                 phase = SpeedTestPhase.LATENCY,
-                progressFraction = 0.05f,
+                progressFraction = 0.04f,
                 activeServerName = server.name,
                 activeTransport = transportLabel
             )
+
+            // Warm up DNS, TCP, and TLS handshake so RTT reflects steady-state latency.
+            try {
+                checkActive()
+                val warmupReq = Request.Builder()
+                    .url(pingUrl)
+                    .head()
+                    .header("Cache-Control", "no-store")
+                    .build()
+                val warmupCall = client.newCall(warmupReq)
+                activeCall.set(warmupCall)
+                warmupCall.execute().use { /* Drain & close headers to keep socket pooled */ }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: IOException) {
+                // Ignore warm-up failures; the measured probes below capture reachability.
+            } finally {
+                activeCall.set(null)
+            }
+
             val latencySamples = mutableListOf<Double>()
             val probeCount = 5
             var failures = 0
@@ -188,6 +188,7 @@ class SpeedTestRepositoryImpl(
                 } catch (ce: CancellationException) {
                     throw ce
                 } catch (_: IOException) {
+                    if (cancelled.get()) throw CancellationException("Speed test cancelled")
                     failures++
                 } finally {
                     activeCall.set(null)
@@ -197,14 +198,14 @@ class SpeedTestRepositoryImpl(
                     jitterMs = Formatters.calculateJitterMs(latencySamples)
                 }
                 _progress.value = _progress.value.copy(
-                    progressFraction = 0.05f + 0.15f * ((i + 1).toFloat() / probeCount),
+                    progressFraction = 0.06f + 0.14f * ((i + 1).toFloat() / probeCount),
                     currentLatencyMs = avgLatencyMs,
                     currentJitterMs = jitterMs
                 )
             }
             lossPct = (failures.toDouble() / probeCount) * 100.0
 
-            // Phase 2: Download Test (streaming actual bytes)
+            // Phase 2: Download Test (timer starts after response headers arrive, excluding cold TTFB/TLS)
             _progress.value = _progress.value.copy(
                 phase = SpeedTestPhase.DOWNLOAD,
                 progressFraction = 0.22f
@@ -216,8 +217,9 @@ class SpeedTestRepositoryImpl(
                 .build()
             val dlCall = client.newCall(downloadReq)
             activeCall.set(dlCall)
-            val dlStartNanos = System.nanoTime()
-            var lastUiEmitNanos = dlStartNanos
+            var dlStartNanos = 0L
+            var dlEndNanos = 0L
+            val minUiSampleNanos = TimeUnit.MILLISECONDS.toNanos(200)
             try {
                 dlCall.execute().use { response ->
                     if (!response.isSuccessful) {
@@ -228,6 +230,8 @@ class SpeedTestRepositoryImpl(
                     val buffer = ByteArray(32 * 1024)
                     val maxDurationNanos = TimeUnit.SECONDS.toNanos(12)
                     body.byteStream().use { stream ->
+                        dlStartNanos = System.nanoTime()
+                        var lastUiEmitNanos = dlStartNanos
                         while (true) {
                             checkActive()
                             val read = stream.read(buffer)
@@ -235,7 +239,9 @@ class SpeedTestRepositoryImpl(
                             totalDownloaded += read
                             val now = System.nanoTime()
                             val elapsed = now - dlStartNanos
-                            if (now - lastUiEmitNanos >= TimeUnit.MILLISECONDS.toNanos(140)) {
+                            if (elapsed >= minUiSampleNanos &&
+                                now - lastUiEmitNanos >= TimeUnit.MILLISECONDS.toNanos(140)
+                            ) {
                                 lastUiEmitNanos = now
                                 val mbps = Formatters.calculateSpeedMbps(totalDownloaded, elapsed)
                                 downloadMbps = mbps
@@ -254,42 +260,56 @@ class SpeedTestRepositoryImpl(
                             }
                             if (elapsed >= maxDurationNanos) break
                         }
+                        dlEndNanos = System.nanoTime()
                     }
                 }
             } finally {
                 activeCall.set(null)
             }
-            val dlElapsed = (System.nanoTime() - dlStartNanos).coerceAtLeast(1L)
+            if (totalDownloaded <= 0L) {
+                throw IOException("Download server returned no data.")
+            }
+            val dlElapsed = (dlEndNanos - dlStartNanos).coerceAtLeast(1L)
             downloadMbps = Formatters.calculateSpeedMbps(totalDownloaded, dlElapsed)
 
-            // Phase 3: Upload Test (real streamed bytes)
-            val uploadTargetBytes = if (server.id == "cloudflare_light") 2 * 1024 * 1024L else 5 * 1024 * 1024L
+            // Phase 3: Upload Test (final Mbps uses full server-ACK completion time to avoid socket buffer spikes)
+            val uploadTargetBytes = if (server.id == "cloudflare_light") 2 * 1024 * 1024L else 4 * 1024 * 1024L
             if (server.supportsUpload && uploadUrl.isNotBlank()) {
                 _progress.value = _progress.value.copy(
                     phase = SpeedTestPhase.UPLOAD,
                     progressFraction = 0.67f,
                     currentDownloadMbps = downloadMbps
                 )
-                val ulStartNanos = System.nanoTime()
-                var ulLastEmit = ulStartNanos
+                val ulStartNanosRef = AtomicLong(0L)
+                val minUploadUiNanos = TimeUnit.MILLISECONDS.toNanos(250)
                 val payload = ByteArray(16 * 1024) { 0x5A }
                 val requestBody = object : RequestBody() {
                     override fun contentType() = "application/octet-stream".toMediaType()
                     override fun contentLength(): Long = uploadTargetBytes
                     override fun writeTo(sink: BufferedSink) {
                         var sent = 0L
+                        var chunksSinceFlush = 0
+                        val start = System.nanoTime()
+                        ulStartNanosRef.set(start)
+                        var ulLastEmit = start
                         while (sent < uploadTargetBytes) {
                             if (cancelled.get()) throw IOException("Speed test cancelled")
                             val toWrite = minOf(payload.size.toLong(), uploadTargetBytes - sent).toInt()
                             sink.write(payload, 0, toWrite)
-                            sink.flush()
                             sent += toWrite
                             totalUploaded = sent
+                            chunksSinceFlush++
+                            if (chunksSinceFlush >= 4 || sent >= uploadTargetBytes) {
+                                sink.flush()
+                                chunksSinceFlush = 0
+                            }
                             val now = System.nanoTime()
-                            if (now - ulLastEmit >= TimeUnit.MILLISECONDS.toNanos(140)) {
+                            val elapsed = now - start
+                            if (elapsed >= minUploadUiNanos &&
+                                now - ulLastEmit >= TimeUnit.MILLISECONDS.toNanos(140)
+                            ) {
                                 ulLastEmit = now
-                                val elapsed = (now - ulStartNanos).coerceAtLeast(1L)
-                                val mbps = Formatters.calculateSpeedMbps(sent, elapsed)
+                                val mbps = Formatters.calculateSpeedMbps(sent, elapsed.coerceAtLeast(1L))
                                 uploadMbps = mbps
                                 liveSeries.add(mbps.toFloat())
                                 if (liveSeries.size > 40) liveSeries.removeAt(0)
@@ -312,18 +332,27 @@ class SpeedTestRepositoryImpl(
                 activeCall.set(ulCall)
                 try {
                     ulCall.execute().use { response ->
+                        val ulEndNanos = System.nanoTime()
                         if (!response.isSuccessful) {
                             uploadMbps = null
+                            uploadErrorMessage = "Upload failed (HTTP ${response.code}). Download & latency succeeded."
                         } else {
-                            val ulElapsed = (System.nanoTime() - ulStartNanos).coerceAtLeast(1L)
-                            uploadMbps = Formatters.calculateSpeedMbps(totalUploaded, ulElapsed)
+                            val ulStart = ulStartNanosRef.get()
+                            val ulElapsed = if (ulStart > 0L) (ulEndNanos - ulStart).coerceAtLeast(1L) else 1L
+                            uploadMbps = if (totalUploaded > 0L) {
+                                Formatters.calculateSpeedMbps(totalUploaded, ulElapsed)
+                            } else {
+                                uploadErrorMessage = "Upload completed with 0 bytes sent."
+                                null
+                            }
                         }
                     }
                 } catch (ce: CancellationException) {
                     throw ce
-                } catch (_: IOException) {
+                } catch (ioe: IOException) {
                     if (cancelled.get()) throw CancellationException("Cancelled")
                     uploadMbps = null
+                    uploadErrorMessage = describeIoError("Upload", ioe)
                 } finally {
                     activeCall.set(null)
                 }
@@ -343,9 +372,7 @@ class SpeedTestRepositoryImpl(
                 bytesDownloaded = totalDownloaded,
                 bytesUploaded = totalUploaded,
                 status = "COMPLETED",
-                errorMessage = if (uploadMbps == null && server.supportsUpload && uploadUrl.isNotBlank()) {
-                    "Upload endpoint did not accept test payload; download & latency succeeded."
-                } else null
+                errorMessage = uploadErrorMessage
             )
 
             _progress.value = SpeedTestProgress(
@@ -358,7 +385,8 @@ class SpeedTestRepositoryImpl(
                 liveThroughputSeries = liveSeries.toList(),
                 activeServerName = server.name,
                 activeTransport = transportLabel,
-                result = completedResult
+                result = completedResult,
+                errorMessage = uploadErrorMessage
             )
             completedResult
         } catch (_: CancellationException) {
@@ -389,6 +417,8 @@ class SpeedTestRepositoryImpl(
         } catch (e: Exception) {
             val msg = if (cancelled.get()) {
                 "Speed test cancelled."
+            } else if (e is IOException) {
+                describeIoError("Speed test", e)
             } else {
                 e.localizedMessage ?: "Failed to reach speed-test server."
             }
@@ -425,6 +455,50 @@ class SpeedTestRepositoryImpl(
     override fun cancelSpeedTest() {
         cancelled.set(true)
         activeCall.getAndSet(null)?.cancel()
+    }
+
+    private fun emitFailedResult(
+        startedAtMs: Long,
+        transportLabel: String,
+        boundToEthernet: Boolean,
+        serverName: String,
+        message: String
+    ): SpeedTestResult {
+        val failResult = SpeedTestResult(
+            timestampMs = startedAtMs,
+            transportUsed = transportLabel,
+            boundToEthernet = boundToEthernet,
+            serverName = serverName,
+            downloadMbps = null,
+            uploadMbps = null,
+            latencyMs = null,
+            jitterMs = null,
+            packetLossPercent = null,
+            durationMs = System.currentTimeMillis() - startedAtMs,
+            bytesDownloaded = 0L,
+            bytesUploaded = 0L,
+            status = "FAILED",
+            errorMessage = message
+        )
+        _progress.value = SpeedTestProgress(
+            phase = SpeedTestPhase.FAILED,
+            activeServerName = serverName,
+            activeTransport = transportLabel,
+            result = failResult,
+            errorMessage = message
+        )
+        return failResult
+    }
+
+    private fun describeIoError(phase: String, error: IOException): String {
+        val raw = error.localizedMessage.orEmpty()
+        return when {
+            error is SocketTimeoutException -> "$phase timed out before server responded."
+            error is UnknownServiceException || raw.contains("CLEARTEXT", ignoreCase = true) ->
+                "$phase blocked: Android 9+ blocks plain http:// by default. Use an https:// endpoint."
+            raw.isNotBlank() -> "$phase failed: $raw"
+            else -> "$phase failed due to a network I/O error."
+        }
     }
 
     private suspend fun checkActive() {

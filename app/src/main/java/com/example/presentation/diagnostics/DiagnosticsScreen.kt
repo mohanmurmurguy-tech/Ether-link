@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
@@ -33,16 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.common.Formatters
+import com.example.core.designsystem.LocalEtherLinkStatusColors
 import com.example.core.designsystem.MonoTextStyles
 import com.example.domain.model.DiagnosticReport
 import com.example.domain.model.DiagnosticStatus
 import com.example.presentation.components.BadgeTone
 import com.example.presentation.components.EtherCard
+import com.example.presentation.components.ExpandableOptionCard
 import com.example.presentation.components.ScreenTopBar
 import com.example.presentation.components.SectionHeader
 import com.example.presentation.components.StatusPill
@@ -57,6 +58,7 @@ fun DiagnosticsScreen(
     onBack: () -> Unit
 ) {
     var targetDomain by remember(defaultDomain) { mutableStateOf(defaultDomain) }
+    val statusColors = LocalEtherLinkStatusColors.current
 
     Column(
         modifier = Modifier
@@ -65,30 +67,32 @@ fun DiagnosticsScreen(
     ) {
         ScreenTopBar(
             title = "Diagnostics",
-            subtitle = "DNS, Gateway, HTTP/HTTPS, Latency & Troubleshooting",
+            subtitle = "One-tap connection health check",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                EtherCard {
+                EtherCard(cornerRadius = 22.dp) {
                     OutlinedTextField(
                         value = targetDomain,
                         onValueChange = { targetDomain = it },
-                        label = { Text("Target domain to test") },
+                        label = { Text("Target domain") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("diagnostics_domain_input")
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = { onRunDiagnostics(targetDomain) },
                         enabled = !isRunning,
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -101,11 +105,11 @@ fun DiagnosticsScreen(
                                 color = MaterialTheme.colorScheme.onPrimary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Running Diagnostics…")
+                            Text("Running Checks…")
                         } else {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (preferEthernet) "Run Suite (Prefer Ethernet)" else "Run Suite (Default Network)")
+                            Text(if (preferEthernet) "Run Diagnostics (Ethernet)" else "Run Diagnostics")
                         }
                     }
                 }
@@ -115,13 +119,13 @@ fun DiagnosticsScreen(
                 item {
                     EtherCard {
                         Text(
-                            text = "Ready to Diagnose",
+                            text = "What Gets Checked",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Tests adapter link state, IPv4/gateway assignment, DNS resolution time, gateway reachability (noting ICMP limits), HTTP/HTTPS connectivity, and repeated TCP latency/jitter.",
+                            text = "Adapter link, IP & gateway, DNS lookup speed, router reachability, HTTP/HTTPS access, and TCP latency/jitter — each result expands for technical details.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -143,6 +147,7 @@ fun DiagnosticsScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = "${report.targetDomain} • ${report.transportUsed} • ${Formatters.formatDuration(report.durationMs)}",
                                     style = MaterialTheme.typography.bodySmall,
@@ -163,72 +168,43 @@ fun DiagnosticsScreen(
                     }
                 }
 
-                item { SectionHeader(title = "Check Results (${report.items.size})") }
+                item { SectionHeader(title = "RESULTS (${report.items.size})") }
 
                 items(report.items) { item ->
-                    val (icon, tint) = when (item.status) {
-                        DiagnosticStatus.PASS -> Icons.Filled.CheckCircle to MaterialTheme.colorScheme.tertiary
-                        DiagnosticStatus.WARN -> Icons.Filled.Warning to Color(0xFFFFB020)
-                        DiagnosticStatus.FAIL -> Icons.Filled.Error to MaterialTheme.colorScheme.error
-                        DiagnosticStatus.SKIPPED -> Icons.Filled.RemoveCircleOutline to MaterialTheme.colorScheme.onSurfaceVariant
+                    val (icon, tone, tint) = when (item.status) {
+                        DiagnosticStatus.PASS -> Triple(Icons.Filled.CheckCircle, BadgeTone.POSITIVE, statusColors.connected)
+                        DiagnosticStatus.WARN -> Triple(Icons.Filled.Warning, BadgeTone.WARNING, statusColors.warning)
+                        DiagnosticStatus.FAIL -> Triple(Icons.Filled.Error, BadgeTone.ERROR, statusColors.error)
+                        DiagnosticStatus.SKIPPED -> Triple(Icons.Filled.RemoveCircleOutline, BadgeTone.NEUTRAL, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    EtherCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = item.status.name,
-                                tint = tint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (!item.metricValue.isNullOrBlank()) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = item.metricValue,
-                                            style = MonoTextStyles.TechnicalValue,
-                                            color = tint
-                                        )
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
+                    ExpandableOptionCard(
+                        title = item.title,
+                        subtitle = item.metricValue ?: item.status.name,
+                        icon = icon,
+                        badgeText = item.status.name,
+                        badgeTone = tone,
+                        initiallyExpanded = item.status == DiagnosticStatus.FAIL || item.status == DiagnosticStatus.WARN
+                    ) {
+                        Text(
+                            text = item.detail,
+                            style = MonoTextStyles.TechnicalValue,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (!item.troubleshootingHint.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    imageVector = Icons.Filled.Build,
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = item.detail,
+                                    text = item.troubleshootingHint,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                if (!item.troubleshootingHint.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Row(verticalAlignment = Alignment.Top) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Build,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = item.troubleshootingHint,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
                             }
                         }
                     }

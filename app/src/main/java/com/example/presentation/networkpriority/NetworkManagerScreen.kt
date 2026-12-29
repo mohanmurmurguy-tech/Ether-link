@@ -13,11 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Wifi
@@ -40,6 +41,7 @@ import com.example.domain.model.NetworkOverview
 import com.example.domain.model.TransportType
 import com.example.presentation.components.BadgeTone
 import com.example.presentation.components.EtherCard
+import com.example.presentation.components.ExpandableOptionCard
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.ScreenTopBar
 import com.example.presentation.components.SectionHeader
@@ -61,8 +63,8 @@ fun NetworkManagerScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         ScreenTopBar(
-            title = "Network Manager",
-            subtitle = "Transports, default route & app-scoped binding",
+            title = "Networks",
+            subtitle = "Active transports & app-scoped binding",
             onBack = onBack,
             trailing = {
                 IconButton(
@@ -80,10 +82,9 @@ fun NetworkManagerScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // App-Level Ethernet Selection Control
             item {
                 EtherCard {
                     Row(
@@ -93,12 +94,12 @@ fun NetworkManagerScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Use Ethernet for EtherLink Ops",
+                                text = "Prefer Ethernet for EtherLink",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Uses Network.openConnection() and SocketFactory scoped to Speed Test & Diagnostics.",
+                                text = "Does not override Android's system-wide route",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -110,25 +111,9 @@ fun NetworkManagerScreen(
                             modifier = Modifier.testTag("network_manager_prefer_eth_switch")
                         )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.Top) {
-                        Icon(
-                            imageVector = Icons.Filled.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "This does NOT change Android's system-wide default network or disable Wi-Fi / Mobile Data.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
 
-            // Availability Summary Row
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -150,16 +135,15 @@ fun NetworkManagerScreen(
                 }
             }
 
-            // Default Network Card
-            item { SectionHeader(title = "Android Default Network") }
+            item { SectionHeader(title = "DEFAULT ROUTE") }
             item {
                 val def = overview.defaultNetwork
                 if (def != null) {
-                    NetworkInfoCard(info = def)
+                    NetworkInfoCard(info = def, initiallyExpanded = true)
                 } else {
                     EtherCard {
                         Text(
-                            text = "No active default network reported by ConnectivityManager.",
+                            text = "No active default network reported.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -167,8 +151,7 @@ fun NetworkManagerScreen(
                 }
             }
 
-            // All Available Networks
-            item { SectionHeader(title = "Available Networks (${overview.availableNetworks.size})") }
+            item { SectionHeader(title = "ALL NETWORKS (${overview.availableNetworks.size})") }
             if (overview.availableNetworks.isEmpty()) {
                 item {
                     EtherCard {
@@ -181,11 +164,10 @@ fun NetworkManagerScreen(
                 }
             } else {
                 items(overview.availableNetworks, key = { it.id }) { info ->
-                    NetworkInfoCard(info = info)
+                    NetworkInfoCard(info = info, initiallyExpanded = false)
                 }
             }
 
-            // System Settings Buttons
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -193,6 +175,7 @@ fun NetworkManagerScreen(
                 ) {
                     Button(
                         onClick = { SystemSettingsNavigator.openInternetPanelOrSettings(context) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -200,10 +183,11 @@ fun NetworkManagerScreen(
                     ) {
                         Text("Internet Panel")
                         Spacer(modifier = Modifier.width(6.dp))
-                        Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                     OutlinedButton(
                         onClick = { SystemSettingsNavigator.openNetworkSettings(context) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -218,7 +202,7 @@ fun NetworkManagerScreen(
 }
 
 @Composable
-private fun NetworkInfoCard(info: NetworkInfo) {
+private fun NetworkInfoCard(info: NetworkInfo, initiallyExpanded: Boolean) {
     val icon = when (info.transport) {
         TransportType.ETHERNET -> Icons.Filled.Cable
         TransportType.WIFI -> Icons.Filled.Wifi
@@ -226,48 +210,15 @@ private fun NetworkInfoCard(info: NetworkInfo) {
         TransportType.VPN -> Icons.Filled.VpnKey
         else -> Icons.Filled.Info
     }
-    EtherCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = info.transport.displayName,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = info.transport.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = info.interfaceName ?: "Handle ${info.id}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (info.isDefault) {
-                    StatusPill(text = "Default", tone = BadgeTone.ACCENT)
-                }
-                StatusPill(
-                    text = if (info.isValidated) "Validated" else if (info.hasInternetCapability) "Unvalidated" else "Local",
-                    tone = if (info.isValidated) BadgeTone.POSITIVE else BadgeTone.WARNING
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        InfoKeyValueRow(
-            "IPv4",
-            info.ipv4Addresses.joinToString(", ").ifBlank { "Not exposed" }
-        )
+    ExpandableOptionCard(
+        title = info.transport.displayName + if (info.isDefault) " (Default)" else "",
+        subtitle = info.interfaceName ?: "Handle ${info.id}",
+        icon = icon,
+        badgeText = if (info.isValidated) "Validated" else if (info.hasInternetCapability) "Unvalidated" else "Local",
+        badgeTone = if (info.isValidated) BadgeTone.POSITIVE else BadgeTone.WARNING,
+        initiallyExpanded = initiallyExpanded
+    ) {
+        InfoKeyValueRow("IPv4", info.ipv4Addresses.joinToString(", ").ifBlank { "Not exposed" })
         InfoKeyValueRow("Gateway", info.gateway ?: "Not exposed")
         InfoKeyValueRow("DNS", info.dnsServers.joinToString(", ").ifBlank { "Not exposed" })
         InfoKeyValueRow(

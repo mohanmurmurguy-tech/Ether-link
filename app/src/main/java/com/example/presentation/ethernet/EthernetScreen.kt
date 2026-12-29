@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,13 +43,13 @@ import com.example.R
 import com.example.core.common.Formatters
 import com.example.core.common.SystemSettingsNavigator
 import com.example.core.designsystem.MonoTextStyles
-import com.example.domain.model.EthernetLinkStatus
+import com.example.core.network.LinkPropertiesParser
 import com.example.domain.model.EthernetState
 import com.example.presentation.components.BadgeTone
 import com.example.presentation.components.EtherCard
+import com.example.presentation.components.ExpandableOptionCard
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.ScreenTopBar
-import com.example.presentation.components.SectionHeader
 import com.example.presentation.components.StatusPill
 import com.example.presentation.components.ethernetStatusLabel
 import com.example.presentation.components.ethernetStatusTone
@@ -68,7 +70,7 @@ fun EthernetScreen(
     ) {
         ScreenTopBar(
             title = "Ethernet",
-            subtitle = "Real-time ConnectivityManager & LinkProperties",
+            subtitle = if (ethernetState.isAvailable) "USB adapter detected" else "Waiting for USB Ethernet adapter",
             trailing = {
                 IconButton(
                     onClick = onRefresh,
@@ -85,10 +87,10 @@ fun EthernetScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Link Status Card
+            // Clean Primary Link Card
             item {
                 EtherCard(modifier = Modifier.testTag("ethernet_status_card")) {
                     Row(
@@ -96,26 +98,31 @@ fun EthernetScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                             Icon(
                                 imageVector = Icons.Filled.Cable,
                                 contentDescription = "Ethernet link",
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(26.dp)
                             )
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text(
                                     text = if (ethernetState.isAvailable) {
-                                        ethernetState.interfaceName ?: "Ethernet Interface"
+                                        ethernetState.interfaceName ?: "Ethernet Link"
                                     } else {
                                         "No Adapter Detected"
                                     },
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Updated ${Formatters.formatShortTime(ethernetState.lastUpdatedMs)}",
+                                    text = if (ethernetState.isAvailable) {
+                                        LinkPropertiesParser.stripPrefixLength(ethernetState.primaryIpv4)
+                                            ?: "Waiting for IP address"
+                                    } else {
+                                        "Updated ${Formatters.formatShortTime(ethernetState.lastUpdatedMs)}"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -123,28 +130,8 @@ fun EthernetScreen(
                         }
                         StatusPill(
                             text = ethernetStatusLabel(ethernetState.status),
-                            tone = ethernetStatusTone(ethernetState.status)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Link vs Internet distinction pills
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        StatusPill(
-                            text = if (ethernetState.isAvailable) "Link: Up" else "Link: Down",
-                            tone = if (ethernetState.isAvailable) BadgeTone.POSITIVE else BadgeTone.ERROR
-                        )
-                        StatusPill(
-                            text = if (ethernetState.hasInternetCapability) "NET_INTERNET" else "No Internet Cap",
-                            tone = if (ethernetState.hasInternetCapability) BadgeTone.ACCENT else BadgeTone.WARNING
-                        )
-                        StatusPill(
-                            text = if (ethernetState.isValidated) "Validated" else "Unvalidated",
-                            tone = if (ethernetState.isValidated) BadgeTone.POSITIVE else BadgeTone.NEUTRAL
+                            tone = ethernetStatusTone(ethernetState.status),
+                            pulse = ethernetState.isAvailable
                         )
                     }
 
@@ -155,9 +142,7 @@ fun EthernetScreen(
                                 imageVector = Icons.Filled.Info,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .size(16.dp)
+                                modifier = Modifier.padding(top = 2.dp).size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
@@ -177,10 +162,39 @@ fun EthernetScreen(
                             }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Button(
+                            onClick = onRunDiagnostics,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("ethernet_diagnose_button")
+                        ) {
+                            Icon(Icons.Filled.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Diagnostics")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenNetworkManager,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .testTag("ethernet_networks_button")
+                        ) {
+                            Text("All Networks")
+                        }
+                    }
                 }
             }
 
-            // Disconnected schematic visual guide
+            // Friendly visual setup card when disconnected
             if (!ethernetState.isAvailable) {
                 item {
                     EtherCard {
@@ -190,24 +204,24 @@ fun EthernetScreen(
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(180.dp)
+                                .height(168.dp)
                                 .clip(RoundedCornerShape(14.dp))
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Physical Setup Guide",
+                            text = "How to Connect",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(modifier = Modifier.height(6.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Router LAN Port → RJ45 Cable → USB-C to Gigabit Ethernet Adapter → Android Smartphone",
+                            text = "Router LAN → RJ45 Cable → USB-C Adapter → Phone",
                             style = MonoTextStyles.TechnicalValue,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "EtherLink listens via event-based ConnectivityManager.NetworkCallback. When plugged in, interface details populate automatically without polling.",
+                            text = "Details appear automatically the moment Android detects your adapter.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -215,11 +229,36 @@ fun EthernetScreen(
                 }
             }
 
-            // Interface & Addressing Details
-            item { SectionHeader(title = "Interface & Addressing") }
-
+            // Progressive Disclosure: ALL Interface & LinkProperties details
             item {
-                EtherCard {
+                ExpandableOptionCard(
+                    title = "Technical LinkProperties",
+                    subtitle = "IPv4, IPv6, Gateway, DNS, MTU, Bandwidth & Handle",
+                    icon = Icons.Filled.Tune,
+                    badgeText = if (ethernetState.isAvailable) "Live" else "Idle",
+                    badgeTone = if (ethernetState.isAvailable) BadgeTone.POSITIVE else BadgeTone.NEUTRAL,
+                    initiallyExpanded = ethernetState.isAvailable
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatusPill(
+                            text = if (ethernetState.isAvailable) "Link: Up" else "Link: Down",
+                            tone = if (ethernetState.isAvailable) BadgeTone.POSITIVE else BadgeTone.ERROR,
+                            compact = true
+                        )
+                        StatusPill(
+                            text = if (ethernetState.hasInternetCapability) "NET_INTERNET" else "No Internet Cap",
+                            tone = if (ethernetState.hasInternetCapability) BadgeTone.ACCENT else BadgeTone.WARNING,
+                            compact = true
+                        )
+                        StatusPill(
+                            text = if (ethernetState.isValidated) "Validated" else "Unvalidated",
+                            tone = if (ethernetState.isValidated) BadgeTone.POSITIVE else BadgeTone.NEUTRAL,
+                            compact = true
+                        )
+                    }
                     InfoKeyValueRow("Interface Name", ethernetState.interfaceName ?: "Not exposed")
                     InfoKeyValueRow(
                         "IPv4 Address(es)",
@@ -256,14 +295,24 @@ fun EthernetScreen(
                         "Network Handle",
                         ethernetState.networkHandle?.toString() ?: "—"
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Missing fields indicate Android/OEM restrictions rather than fabricated values.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
-            // Routes Card
+            // Expandable Routing Table
             if (ethernetState.routes.isNotEmpty()) {
-                item { SectionHeader(title = "Routing Table (${ethernetState.routes.size})") }
                 item {
-                    EtherCard {
+                    ExpandableOptionCard(
+                        title = "Routing Table",
+                        subtitle = "${ethernetState.routes.size} active route(s) reported by OS",
+                        icon = Icons.AutoMirrored.Filled.AltRoute,
+                        initiallyExpanded = false
+                    ) {
                         ethernetState.routes.forEach { route ->
                             InfoKeyValueRow(
                                 key = if (route.isDefaultRoute) "${route.destination} (default)" else route.destination,
@@ -274,38 +323,11 @@ fun EthernetScreen(
                 }
             }
 
-            // Actions
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = onRunDiagnostics,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("ethernet_diagnose_button")
-                    ) {
-                        Icon(Icons.Filled.NetworkCheck, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Diagnostics")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenNetworkManager,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("ethernet_networks_button")
-                    ) {
-                        Text("All Networks")
-                    }
-                }
-            }
-
+            // System Settings shortcut
             item {
                 OutlinedButton(
                     onClick = { SystemSettingsNavigator.openEthernetSettings(context) },
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -315,16 +337,6 @@ fun EthernetScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Open Android Ethernet Settings")
                 }
-            }
-
-            // Note on device differences
-            item {
-                Text(
-                    text = "Note: Different Android versions and OEMs expose varying LinkProperties fields. Missing MTU, gateway, or interface names indicate OS restrictions rather than fabricated values.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
             }
         }
     }

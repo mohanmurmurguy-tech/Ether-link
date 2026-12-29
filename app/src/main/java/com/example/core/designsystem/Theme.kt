@@ -5,10 +5,50 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+
+data class EtherLinkStatusColors(
+    val connected: Color,
+    val connectedContainer: Color,
+    val warning: Color,
+    val warningContainer: Color,
+    val error: Color,
+    val errorContainer: Color
+)
+
+val LocalEtherLinkStatusColors = staticCompositionLocalOf {
+    EtherLinkStatusColors(
+        connected = StatusConnected,
+        connectedContainer = StatusConnectedContainer,
+        warning = StatusWarning,
+        warningContainer = StatusWarningContainer,
+        error = StatusError,
+        errorContainer = StatusErrorContainer
+    )
+}
+
+private val EtherLinkDarkStatusColors = EtherLinkStatusColors(
+    connected = StatusConnected,
+    connectedContainer = StatusConnectedContainer,
+    warning = StatusWarning,
+    warningContainer = StatusWarningContainer,
+    error = StatusError,
+    errorContainer = StatusErrorContainer
+)
+
+private val EtherLinkLightStatusColors = EtherLinkStatusColors(
+    connected = LightConnected,
+    connectedContainer = LightConnectedContainer,
+    warning = LightWarning,
+    warningContainer = LightWarningContainer,
+    error = LightError,
+    errorContainer = LightErrorContainer
+)
 
 private val EtherLinkDarkColorScheme = darkColorScheme(
     primary = CyanElectric,
@@ -45,23 +85,33 @@ private val EtherLinkDarkColorScheme = darkColorScheme(
 private val EtherLinkLightColorScheme = lightColorScheme(
     primary = LightPrimary,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFB5ECFF),
+    primaryContainer = LightPrimaryContainer,
     onPrimaryContainer = Color(0xFF002A34),
     secondary = LightSecondary,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6E3FF),
-    onSecondaryContainer = Color(0xFF001B44),
-    tertiary = Color(0xFF007D48),
+    secondaryContainer = LightSecondaryContainer,
+    onSecondaryContainer = Color(0xFF0B2569),
+    tertiary = LightConnected,
     onTertiary = Color.White,
+    tertiaryContainer = LightConnectedContainer,
+    onTertiaryContainer = Color(0xFF023820),
     background = LightBg,
     onBackground = LightTextPrimary,
     surface = LightSurface,
     onSurface = LightTextPrimary,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightTextSecondary,
-    outline = Color(0xFFC5D3E8),
-    error = Color(0xFFBA1A3A),
-    onError = Color.White
+    surfaceContainerLowest = LightSurface,
+    surfaceContainerLow = Color(0xFFFAFBFD),
+    surfaceContainer = LightSurfaceVariant,
+    surfaceContainerHigh = LightSurfaceHigh,
+    surfaceContainerHighest = LightSurfaceHighest,
+    outline = LightBorder,
+    outlineVariant = LightBorderBright,
+    error = LightError,
+    onError = Color.White,
+    errorContainer = LightErrorContainer,
+    onErrorContainer = Color(0xFF5E0820)
 )
 
 @Composable
@@ -70,6 +120,7 @@ fun EtherLinkTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) EtherLinkDarkColorScheme else EtherLinkLightColorScheme
+    val statusColors = if (darkTheme) EtherLinkDarkStatusColors else EtherLinkLightStatusColors
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -83,10 +134,12 @@ fun EtherLinkTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = EtherLinkTypography,
-        shapes = EtherLinkShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalEtherLinkStatusColors provides statusColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = EtherLinkTypography,
+            shapes = EtherLinkShapes,
+            content = content
+        )
+    }
 }

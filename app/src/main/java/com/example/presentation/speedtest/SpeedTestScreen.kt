@@ -1,7 +1,9 @@
 package com.example.presentation.speedtest
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,12 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -24,17 +27,15 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.core.common.Formatters
@@ -43,9 +44,12 @@ import com.example.domain.model.SpeedTestPhase
 import com.example.domain.model.SpeedTestProgress
 import com.example.domain.model.SpeedTestResult
 import com.example.domain.model.SpeedTestServer
+import com.example.presentation.components.AuroraHeroCard
 import com.example.presentation.components.BadgeTone
-import com.example.presentation.components.EtherCard
+import com.example.presentation.components.CoralGlassButton
 import com.example.presentation.components.ExpandableOptionCard
+import com.example.presentation.components.FrostedProgressBar
+import com.example.presentation.components.GlassActionButton
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.MetricCard
 import com.example.presentation.components.ScreenTopBar
@@ -78,11 +82,7 @@ fun SpeedTestScreen(
 
     val activeServer = servers.firstOrNull { it.id == selectedServerId }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScreenTopBar(
             title = "Speed Test",
             subtitle = activeServer?.name ?: "Real HTTP throughput benchmark",
@@ -97,15 +97,16 @@ fun SpeedTestScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Hero Gauge Card (Clean centerpiece — Ookla / Cloudflare elegance!)
+            // Signature Aurora Indigo Glass Gauge Hero Card
             item {
-                EtherCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 24.dp,
-                    contentPadding = 20.dp
+                AuroraHeroCard(
+                    cornerRadius = 28.dp,
+                    contentPadding = 20.dp,
+                    showDeckLayer = true,
+                    showPlusGrid = true
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -117,16 +118,33 @@ fun SpeedTestScreen(
                             phaseLabel = progress.phase.label,
                             unitLabel = if (progress.phase == SpeedTestPhase.UPLOAD) "Mbps ↑" else "Mbps ↓",
                             isActive = isRunning,
-                            modifier = Modifier.size(248.dp)
+                            modifier = Modifier.size(252.dp)
                         )
 
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        // Minimal legend row matching the ring-card aesthetic
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GaugeLegendItem(
+                                dotFilled = false,
+                                label = "Download",
+                                value = "${Formatters.formatMbps(progress.currentDownloadMbps ?: progress.result?.downloadMbps)} Mbps"
+                            )
+                            GaugeLegendItem(
+                                dotFilled = true,
+                                label = "Upload",
+                                value = "${Formatters.formatMbps(progress.currentUploadMbps ?: progress.result?.uploadMbps)} Mbps"
+                            )
+                        }
+
                         if (isRunning) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            LinearProgressIndicator(
-                                progress = { progress.progressFraction },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            FrostedProgressBar(
+                                progress = progress.progressFraction,
+                                height = 6.dp
                             )
                         }
 
@@ -135,7 +153,7 @@ fun SpeedTestScreen(
                             Text(
                                 text = progress.errorMessage,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = Color(0xFFFFD6CE)
                             )
                         }
 
@@ -145,39 +163,32 @@ fun SpeedTestScreen(
                                 points = progress.liveThroughputSeries,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(60.dp)
+                                    .height(58.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(18.dp))
 
                         if (isRunning) {
-                            Button(
+                            CoralGlassButton(
+                                text = "Cancel Test",
+                                icon = Icons.Filled.Cancel,
                                 onClick = onCancelTest,
-                                shape = RoundedCornerShape(50),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                height = 50.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
                                     .testTag("speed_test_cancel_button")
-                            ) {
-                                Icon(Icons.Filled.Cancel, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Cancel Test", style = MaterialTheme.typography.titleSmall)
-                            }
+                            )
                         } else {
-                            Button(
+                            GlassActionButton(
+                                text = "Start Speed Test",
+                                icon = Icons.Filled.PlayArrow,
                                 onClick = onStartTest,
-                                shape = RoundedCornerShape(50),
+                                height = 50.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
                                     .testTag("speed_test_start_button")
-                            ) {
-                                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Start Speed Test", style = MaterialTheme.typography.titleSmall)
-                            }
+                            )
                         }
                     }
                 }
@@ -185,6 +196,7 @@ fun SpeedTestScreen(
 
             // Crisp 2x2 Results Grid
             item {
+                Spacer(modifier = Modifier.height(2.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -204,7 +216,7 @@ fun SpeedTestScreen(
                             value = Formatters.formatMbps(progress.currentUploadMbps ?: progress.result?.uploadMbps),
                             unit = "Mbps",
                             icon = Icons.Filled.ArrowUpward,
-                            accent = MaterialTheme.colorScheme.secondary,
+                            accent = MaterialTheme.colorScheme.primary,
                             subtitle = progress.result?.let { Formatters.formatBytes(it.bytesUploaded) },
                             modifier = Modifier.weight(1f)
                         )
@@ -233,7 +245,7 @@ fun SpeedTestScreen(
                             } ?: "—",
                             unit = "ms",
                             icon = Icons.Filled.GraphicEq,
-                            accent = MaterialTheme.colorScheme.secondary,
+                            accent = MaterialTheme.colorScheme.primary,
                             subtitle = progress.result?.let { Formatters.formatDuration(it.durationMs) },
                             modifier = Modifier.weight(1f)
                         )
@@ -348,6 +360,39 @@ fun SpeedTestScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GaugeLegendItem(
+    dotFilled: Boolean,
+    label: String,
+    value: String
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.72f)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .then(
+                        if (dotFilled) Modifier.background(Color.White)
+                        else Modifier.border(1.3.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                    )
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium,
+                color = Color.White
+            )
         }
     }
 }

@@ -82,11 +82,7 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScreenTopBar(
             title = "Settings",
             subtitle = "Simple defaults, advanced options below"
@@ -94,7 +90,7 @@ fun SettingsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Simple Primary Preferences
@@ -322,7 +318,7 @@ fun SettingsScreen(
 
             item {
                 Text(
-                    text = "EtherLink v1.1 • Local storage only • Zero tracking",
+                    text = "EtherLink v1.2 • Local storage only • Zero tracking",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)

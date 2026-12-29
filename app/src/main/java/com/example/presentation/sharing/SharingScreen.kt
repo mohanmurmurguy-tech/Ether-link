@@ -52,9 +52,11 @@ import com.example.core.common.SystemSettingsNavigator
 import com.example.core.designsystem.MonoTextStyles
 import com.example.domain.model.SharingState
 import com.example.domain.model.SharingSupportLevel
+import com.example.presentation.components.AuroraHeroCard
 import com.example.presentation.components.BadgeTone
 import com.example.presentation.components.EtherCard
 import com.example.presentation.components.ExpandableOptionCard
+import com.example.presentation.components.GlassActionButton
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.ScreenTopBar
 import com.example.presentation.components.StatusPill
@@ -81,11 +83,7 @@ fun SharingScreen(
 
     val completedSteps = sharingState.steps.count { it.isCompleted }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScreenTopBar(
             title = "Share Internet",
             subtitle = "USB Ethernet → Wi-Fi Hotspot (Guided)",
@@ -105,78 +103,46 @@ fun SharingScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 108.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Hero Topology Card (Crisp dark scrim works in Light & Dark modes)
+            // Signature Aurora Indigo Glass Topology Hero Card
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                AuroraHeroCard(
+                    cornerRadius = 26.dp,
+                    contentPadding = 20.dp,
+                    showDeckLayer = true,
+                    showPlusGrid = true
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_topology_hero_1797925146016),
-                        contentDescription = "Ethernet to Wi-Fi hotspot topology",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp)
+                    StatusPill(text = sharingState.supportLevel.label, tone = statusTone)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Router → USB Ethernet → Phone → Hotspot",
+                        style = MonoTextStyles.TechnicalValue,
+                        color = Color(0xFFDCE4FF)
                     )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    0.0f to Color(0xFF040A16).copy(alpha = 0.96f),
-                                    0.65f to Color(0xFF040A16).copy(alpha = 0.76f),
-                                    1.0f to Color(0xFF040A16).copy(alpha = 0.28f)
-                                )
-                            )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = sharingState.tetheringStatusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.86f),
+                        maxLines = 3
                     )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp)
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        StatusPill(text = sharingState.supportLevel.label, tone = statusTone)
-                        Column {
-                            Text(
-                                text = "Router → USB Ethernet → Phone → Hotspot",
-                                style = MonoTextStyles.TechnicalValue,
-                                color = Color(0xFF00DDF7)
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = sharingState.tetheringStatusMessage,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFDDEAFF),
-                                maxLines = 3
-                            )
-                        }
-                    }
                 }
             }
 
-            // Primary Action
+            // Primary Glass Action
             item {
-                Button(
+                Spacer(modifier = Modifier.height(2.dp))
+                GlassActionButton(
+                    text = "Open Android Hotspot Settings",
+                    icon = Icons.Filled.WifiTethering,
                     onClick = { SystemSettingsNavigator.openHotspotSettings(context) },
-                    shape = RoundedCornerShape(50),
+                    height = 52.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
                         .testTag("sharing_open_hotspot_button")
-                ) {
-                    Icon(Icons.Filled.WifiTethering, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open Android Hotspot Settings")
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                }
+                )
             }
 
             // Expandable 7-Step Guide

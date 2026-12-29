@@ -16,16 +16,20 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -62,8 +67,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.example.core.common.Formatters
+import com.example.core.designsystem.LocalEtherLinkGlass
 import com.example.core.designsystem.LocalEtherLinkStatusColors
 import com.example.core.designsystem.MonoTextStyles
 import com.example.domain.model.EthernetLinkStatus
@@ -75,29 +83,374 @@ import kotlin.math.sin
 
 enum class BadgeTone { POSITIVE, WARNING, ERROR, ACCENT, NEUTRAL }
 
+/**
+ * Smoked frosted-glass container card with diagonal light-catching rim border.
+ */
 @Composable
 fun EtherCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    borderColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.85f),
+    borderColor: Color? = null,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     contentPadding: Dp = 16.dp,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 22.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
-        modifier = modifier.then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
-        ),
-        shape = RoundedCornerShape(cornerRadius),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 1.dp
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(cornerRadius)
+    val rimBrush = if (borderColor != null) {
+        Brush.linearGradient(listOf(borderColor, borderColor))
+    } else {
+        Brush.linearGradient(
+            0f to glass.cardRimStart,
+            0.55f to glass.cardRimEnd.copy(alpha = glass.cardRimEnd.alpha * 1.4f),
+            1f to glass.cardRimEnd
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(containerColor)
+            .border(1.dp, rimBrush, shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
             content = content
         )
+    }
+}
+
+/**
+ * Signature Indigo-Cobalt liquid-glass hero card with organic aurora glow blobs,
+ * subtle '+' grid accent, inner glass rim, and stacked deck depth shadow underneath.
+ */
+@Composable
+fun AuroraHeroCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    cornerRadius: Dp = 26.dp,
+    contentPadding: Dp = 20.dp,
+    showDeckLayer: Boolean = true,
+    showPlusGrid: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (showDeckLayer) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .matchParentSize()
+                    .padding(top = 12.dp)
+                    .offsetY(8.dp)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .background(glass.heroDeckShadow.copy(alpha = if (glass.isDark) 0.72f else 0.25f))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = if (glass.isDark) 0.08f else 0.14f),
+                        RoundedCornerShape(cornerRadius)
+                    )
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = if (glass.isDark) 18.dp else 10.dp,
+                    shape = shape,
+                    ambientColor = glass.heroBaseStart.copy(alpha = 0.45f),
+                    spotColor = glass.heroBaseStart.copy(alpha = 0.45f)
+                )
+                .clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        0f to glass.heroBaseStart,
+                        0.48f to glass.heroBaseMid,
+                        1f to glass.heroBaseEnd
+                    )
+                )
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        ) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                // Soft aurora light blobs (original procedural mesh)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glass.heroBlobBright, Color.Transparent),
+                        center = Offset(size.width * 0.22f, size.height * 0.18f),
+                        radius = size.width * 0.62f
+                    ),
+                    radius = size.width * 0.62f,
+                    center = Offset(size.width * 0.22f, size.height * 0.18f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(glass.heroBlobSoft, Color.Transparent),
+                        center = Offset(size.width * 0.85f, size.height * 0.76f),
+                        radius = size.width * 0.56f
+                    ),
+                    radius = size.width * 0.56f,
+                    center = Offset(size.width * 0.85f, size.height * 0.76f)
+                )
+                // Soft misty inner wave sheen near bottom
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(size.width * 0.55f, size.height * 1.05f),
+                        radius = size.width * 0.55f
+                    ),
+                    radius = size.width * 0.55f,
+                    center = Offset(size.width * 0.55f, size.height * 1.05f)
+                )
+
+                if (showPlusGrid) {
+                    val step = 16.dp.toPx()
+                    val arm = 2.6.dp.toPx()
+                    val strokeW = 1.1.dp.toPx()
+                    val cols = 5
+                    val rows = 4
+                    val startX = size.width - (cols * step) - 10.dp.toPx()
+                    val startY = 16.dp.toPx()
+                    for (r in 0 until rows) {
+                        for (c in 0 until cols) {
+                            // Subtle fade away from top-right corner
+                            val weight = ((c + 1f) / cols) * ((rows - r).toFloat() / rows)
+                            if (weight > 0.22f) {
+                                val cx = startX + c * step
+                                val cy = startY + r * step
+                                val pColor = glass.plusPattern.copy(alpha = glass.plusPattern.alpha * (0.4f + 0.6f * weight))
+                                drawLine(pColor, Offset(cx - arm, cy), Offset(cx + arm, cy), strokeWidth = strokeW, cap = StrokeCap.Round)
+                                drawLine(pColor, Offset(cx, cy - arm), Offset(cx, cy + arm), strokeWidth = strokeW, cap = StrokeCap.Round)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Glass rim highlight
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .border(
+                        width = 1.dp,
+                        brush = Brush.verticalGradient(
+                            0f to Color.White.copy(alpha = 0.28f),
+                            0.4f to Color.White.copy(alpha = 0.08f),
+                            1f to Color.White.copy(alpha = 0.04f)
+                        ),
+                        shape = shape
+                    )
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                content = content
+            )
+        }
+    }
+}
+
+private fun Modifier.offsetY(y: Dp): Modifier = this.offset(y = y)
+
+@Composable
+fun GlassIconSquircle(
+    icon: ImageVector,
+    contentDescription: String? = null,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 40.dp,
+    iconSize: Dp = 19.dp,
+    cornerRadius: Dp = 13.dp,
+    backgroundColor: Color? = null
+) {
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(backgroundColor ?: glass.squircleBg)
+            .border(1.dp, glass.squircleRim, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+@Composable
+fun FrostedProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    height: Dp = 6.dp,
+    fillColor: Color = Color.White.copy(alpha = 0.90f),
+    trackColor: Color = Color.White.copy(alpha = 0.16f)
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(trackColor)
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .fillMaxHeight()
+                    .clip(CircleShape)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(fillColor.copy(alpha = 0.72f), fillColor)
+                        )
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * Primary Indigo-Cobalt glowing pill button with inner luminous rim.
+ */
+@Composable
+fun GlassActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    height: Dp = 50.dp,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
+) {
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(50)
+    val bgBrush = Brush.linearGradient(
+        0f to glass.heroBaseStart.copy(alpha = if (enabled) 1f else 0.45f),
+        1f to glass.heroBaseMid.copy(alpha = if (enabled) 1f else 0.45f)
+    )
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .shadow(
+                elevation = if (enabled) 12.dp else 0.dp,
+                shape = shape,
+                ambientColor = glass.heroBaseStart.copy(alpha = 0.5f),
+                spotColor = glass.heroBaseStart.copy(alpha = 0.5f)
+            )
+            .clip(shape)
+            .background(bgBrush)
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (enabled) 0.34f else 0.10f),
+                        Color.White.copy(alpha = if (enabled) 0.08f else 0.02f)
+                    )
+                ),
+                shape
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(contentPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = if (enabled) 1f else 0.6f),
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.6f),
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * Warm burnt-coral glass pill button for high-attention actions (Cancel Test / Clear).
+ */
+@Composable
+fun CoralGlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    height: Dp = 50.dp
+) {
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(50)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .shadow(
+                elevation = 14.dp,
+                shape = shape,
+                ambientColor = glass.coralTop.copy(alpha = 0.5f),
+                spotColor = glass.coralTop.copy(alpha = 0.5f)
+            )
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    0f to glass.coralTop,
+                    1f to glass.coralBottom
+                )
+            )
+            .border(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f))
+                ),
+                shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -114,22 +467,24 @@ fun ExpandableOptionCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val glass = LocalEtherLinkGlass.current
     val rotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = spring(stiffness = 380f, dampingRatio = 0.78f),
         label = "chevron_rotate"
     )
+    val shape = RoundedCornerShape(22.dp)
+    val rimBrush = Brush.linearGradient(
+        0f to if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.48f) else glass.cardRimStart,
+        1f to if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else glass.cardRimEnd
+    )
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            1.dp,
-            if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.85f)
-        ),
-        tonalElevation = if (expanded) 2.dp else 1.dp
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, rimBrush, shape)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -141,20 +496,12 @@ fun ExpandableOptionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (icon != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                    GlassIconSquircle(
+                        icon = icon,
+                        tint = MaterialTheme.colorScheme.primary,
+                        size = 40.dp,
+                        iconSize = 19.dp
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -245,8 +592,8 @@ fun StatusPill(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = bg,
-        border = BorderStroke(1.dp, fg.copy(alpha = 0.30f))
+        color = bg.copy(alpha = 0.92f),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.34f))
     ) {
         Row(
             modifier = Modifier.padding(
@@ -302,7 +649,8 @@ fun MetricCard(
     EtherCard(
         modifier = modifier,
         onClick = onClick,
-        contentPadding = 15.dp
+        contentPadding = 16.dp,
+        cornerRadius = 22.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -317,22 +665,16 @@ fun MetricCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            GlassIconSquircle(
+                icon = icon,
+                contentDescription = label,
+                tint = accent,
+                size = 32.dp,
+                iconSize = 16.dp,
+                cornerRadius = 10.dp
+            )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 text = value,
@@ -413,8 +755,8 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.SemiBold
         )
         if (actionLabel != null && onActionClick != null) {
@@ -438,6 +780,7 @@ fun ScreenTopBar(
     onBack: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val glass = LocalEtherLinkGlass.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -445,11 +788,17 @@ fun ScreenTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.size(40.dp)
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(
+                        1.dp,
+                        Brush.verticalGradient(listOf(glass.cardRimStart, glass.cardRimEnd)),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
             ) {
                 IconButton(
                     onClick = onBack,
@@ -490,6 +839,10 @@ fun ScreenTopBar(
     }
 }
 
+/**
+ * Signature Circular Ring Speed Gauge with glowing indigo center orb,
+ * frosted silver-white arc, and 3D glossy spherical thumb knob.
+ */
 @Composable
 fun SpeedGauge(
     valueMbps: Double?,
@@ -499,6 +852,7 @@ fun SpeedGauge(
     isActive: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalEtherLinkGlass.current
     val maxScale = when {
         (valueMbps ?: 0.0) > 500 -> 1000f
         (valueMbps ?: 0.0) > 200 -> 500f
@@ -506,73 +860,108 @@ fun SpeedGauge(
         else -> 150f
     }
     val targetSweep = if (isActive || valueMbps != null) {
-        (((valueMbps ?: 0.0).toFloat() / maxScale).coerceIn(0f, 1f)) * 240f
+        (((valueMbps ?: 0.0).toFloat() / maxScale).coerceIn(0.02f, 1f)) * 270f
     } else {
-        0f
+        progressFraction.coerceIn(0f, 1f) * 270f
     }
     val animatedSweep by animateFloatAsState(
         targetValue = targetSweep,
-        animationSpec = spring(stiffness = 160f, dampingRatio = 0.86f),
+        animationSpec = spring(stiffness = 150f, dampingRatio = 0.85f),
         label = "gauge_sweep"
     )
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val secondaryColor = MaterialTheme.colorScheme.secondary
-    val connectedColor = LocalEtherLinkStatusColors.current.connected
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val startAngle = 135f
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 16.dp.toPx()
-            val inset = strokeWidth / 2f + 12.dp.toPx()
+            val strokeWidth = 17.dp.toPx()
+            val inset = strokeWidth / 2f + 16.dp.toPx()
             val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = arcSize.width / 2f
+            val innerOrbRadius = radius - strokeWidth * 0.96f
 
-            // Subtle precision tick marks
-            val tickCount = 24
-            for (i in 0..tickCount) {
-                val angleDeg = 150f + (240f * i / tickCount)
-                val rad = angleDeg * (PI / 180.0)
-                val isMajor = i % 6 == 0
-                val innerR = radius + strokeWidth / 2f + 2.dp.toPx()
-                val outerR = innerR + if (isMajor) 7.dp.toPx() else 3.5.dp.toPx()
-                drawLine(
-                    color = trackColor.copy(alpha = if (isMajor) 1f else 0.65f),
-                    start = Offset(
-                        center.x + (innerR * cos(rad)).toFloat(),
-                        center.y + (innerR * sin(rad)).toFloat()
-                    ),
-                    end = Offset(
-                        center.x + (outerR * cos(rad)).toFloat(),
-                        center.y + (outerR * sin(rad)).toFloat()
-                    ),
-                    strokeWidth = if (isMajor) 2.dp.toPx() else 1.2.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-            }
+            // Ambient outer halo
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
+                    center = center,
+                    radius = radius + 24.dp.toPx()
+                ),
+                radius = radius + 24.dp.toPx(),
+                center = center
+            )
 
-            // Background arc track
+            // Recessed dark frosted ring track
             drawArc(
-                color = trackColor,
-                startAngle = 150f,
-                sweepAngle = 240f,
+                color = Color.Black.copy(alpha = 0.28f),
+                startAngle = startAngle,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeWidth + 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Color.White.copy(alpha = 0.12f),
+                startAngle = startAngle,
+                sweepAngle = 270f,
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
 
-            // Active gradient arc
-            if (animatedSweep > 0.5f) {
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        0.0f to secondaryColor,
-                        0.5f to primaryColor,
-                        1.0f to connectedColor
+            // Glowing indigo inner orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        glass.gaugeOrbTop,
+                        glass.gaugeOrbBottom
                     ),
-                    startAngle = 150f,
+                    center = Offset(center.x, center.y - innerOrbRadius * 0.35f),
+                    radius = innerOrbRadius * 1.45f
+                ),
+                radius = innerOrbRadius,
+                center = center
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.20f),
+                radius = innerOrbRadius,
+                center = center,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
+
+            // Subtle inner sheen arc
+            drawArc(
+                color = Color.White.copy(alpha = 0.18f),
+                startAngle = 210f,
+                sweepAngle = 120f,
+                useCenter = false,
+                topLeft = Offset(center.x - innerOrbRadius + 4.dp.toPx(), center.y - innerOrbRadius + 4.dp.toPx()),
+                size = Size((innerOrbRadius - 4.dp.toPx()) * 2, (innerOrbRadius - 4.dp.toPx()) * 2),
+                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+            )
+
+            // Active frosted silver-white sweep arc
+            if (animatedSweep > 1f) {
+                drawArc(
+                    color = glass.silverArc.copy(alpha = 0.28f),
+                    startAngle = startAngle,
+                    sweepAngle = animatedSweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth + 6.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawArc(
+                    brush = Brush.linearGradient(
+                        listOf(
+                            glass.silverArc.copy(alpha = 0.80f),
+                            glass.silverArc
+                        )
+                    ),
+                    startAngle = startAngle,
                     sweepAngle = animatedSweep,
                     useCenter = false,
                     topLeft = topLeft,
@@ -580,63 +969,74 @@ fun SpeedGauge(
                     style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                 )
 
-                // Glowing tip indicator dot
-                val tipRad = (150f + animatedSweep) * (PI / 180.0)
+                // Signature 3D glossy spherical thumb knob
+                val tipRad = (startAngle + animatedSweep) * (PI / 180.0)
                 val tipX = center.x + (radius * cos(tipRad)).toFloat()
                 val tipY = center.y + (radius * sin(tipRad)).toFloat()
-                drawCircle(
-                    color = primaryColor.copy(alpha = 0.28f),
-                    radius = 12.dp.toPx(),
-                    center = Offset(tipX, tipY)
-                )
-                drawCircle(
-                    color = surfaceColor,
-                    radius = 5.dp.toPx(),
-                    center = Offset(tipX, tipY)
-                )
-            }
+                val knobR = 13.5.dp.toPx()
 
-            // Outer phase progress thin ring
-            if (progressFraction > 0f && isActive) {
-                drawArc(
-                    color = primaryColor.copy(alpha = 0.45f),
-                    startAngle = 150f,
-                    sweepAngle = 240f * progressFraction.coerceIn(0f, 1f),
-                    useCenter = false,
-                    topLeft = Offset(3.dp.toPx(), 3.dp.toPx()),
-                    size = Size(size.width - 6.dp.toPx(), size.height - 6.dp.toPx()),
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                // Soft shadow ring
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.35f),
+                    radius = knobR + 2.dp.toPx(),
+                    center = Offset(tipX, tipY + 2.dp.toPx())
+                )
+                // Metallic white sphere
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFFFFFFFF),
+                            Color(0xFFDDE3F2),
+                            Color(0xFFA8B3CF)
+                        ),
+                        center = Offset(tipX - knobR * 0.3f, tipY - knobR * 0.3f),
+                        radius = knobR * 1.4f
+                    ),
+                    radius = knobR,
+                    center = Offset(tipX, tipY)
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.7f),
+                    radius = knobR,
+                    center = Offset(tipX, tipY),
+                    style = Stroke(width = 1.dp.toPx())
                 )
             }
         }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = if (valueMbps != null) Formatters.formatMbps(valueMbps) else "0.0",
-                style = MonoTextStyles.MetricLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(38f, androidx.compose.ui.unit.TextUnitType.Sp)),
-                color = MaterialTheme.colorScheme.onSurface
+                style = MonoTextStyles.MetricLarge.copy(
+                    fontSize = TextUnit(36f, TextUnitType.Sp),
+                    fontWeight = FontWeight.Bold
+                ),
+                color = Color.White
             )
             Text(
                 text = unitLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = Color(0xFFDDE4FF)
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.14f))
+                    .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = phaseLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
-                text = "Scale 0–${maxScale.toInt()} Mbps",
+                text = "0–${maxScale.toInt()} Mbps",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = Color.White.copy(alpha = 0.72f)
             )
         }
     }
@@ -648,7 +1048,7 @@ fun LiveTrafficChart(
     modifier: Modifier = Modifier
 ) {
     val downloadColor = MaterialTheme.colorScheme.primary
-    val uploadColor = MaterialTheme.colorScheme.secondary
+    val uploadColor = Color(0xFFC2CEFF)
     val gridColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
 
     if (samples.size < 2) {
@@ -670,7 +1070,7 @@ fun LiveTrafficChart(
     Canvas(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .padding(8.dp)
     ) {
         val w = size.width
@@ -718,7 +1118,7 @@ fun LiveTrafficChart(
         drawPath(
             path = dlFill,
             brush = Brush.verticalGradient(
-                listOf(downloadColor.copy(alpha = 0.25f), Color.Transparent)
+                listOf(downloadColor.copy(alpha = 0.28f), Color.Transparent)
             )
         )
         drawPath(
@@ -739,12 +1139,13 @@ fun ThroughputSparkline(
     points: List<Float>,
     modifier: Modifier = Modifier
 ) {
-    val lineColor = MaterialTheme.colorScheme.primary
-    val bgColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    val lineColor = LocalEtherLinkGlass.current.silverArc
+    val bgColor = Color.White.copy(alpha = 0.08f)
     Canvas(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(bgColor)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp))
             .padding(8.dp)
     ) {
         if (points.size < 2) return@Canvas
@@ -772,12 +1173,12 @@ fun ThroughputSparkline(
         }
         drawPath(
             fill,
-            brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.24f), Color.Transparent))
+            brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.28f), Color.Transparent))
         )
         drawPath(
             path,
             color = lineColor,
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
         )
     }
 }

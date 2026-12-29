@@ -63,11 +63,7 @@ fun EthernetScreen(
 ) {
     val context = LocalContext.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
+    Column(modifier = Modifier.fillMaxSize()) {
         ScreenTopBar(
             title = "Ethernet",
             subtitle = if (ethernetState.isAvailable) "USB adapter detected" else "Waiting for USB Ethernet adapter",
@@ -87,7 +83,7 @@ fun EthernetScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 108.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Clean Primary Link Card

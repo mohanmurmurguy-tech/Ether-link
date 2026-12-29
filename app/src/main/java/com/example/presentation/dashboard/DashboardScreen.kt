@@ -1,8 +1,8 @@
 package com.example.presentation.dashboard
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,8 +32,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WifiTethering
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,16 +45,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.core.common.Formatters
 import com.example.core.common.SystemSettingsNavigator
+import com.example.core.designsystem.LocalEtherLinkGlass
 import com.example.core.designsystem.LocalEtherLinkStatusColors
 import com.example.core.network.LinkPropertiesParser
 import com.example.domain.model.DiagnosticReport
@@ -66,9 +65,11 @@ import com.example.domain.model.EthernetState
 import com.example.domain.model.NetworkMetrics
 import com.example.domain.model.NetworkOverview
 import com.example.domain.model.SpeedTestResult
+import com.example.presentation.components.AuroraHeroCard
 import com.example.presentation.components.BadgeTone
-import com.example.presentation.components.EtherCard
 import com.example.presentation.components.ExpandableOptionCard
+import com.example.presentation.components.FrostedProgressBar
+import com.example.presentation.components.GlassIconSquircle
 import com.example.presentation.components.InfoKeyValueRow
 import com.example.presentation.components.LiveTrafficChart
 import com.example.presentation.components.MetricCard
@@ -96,15 +97,23 @@ fun DashboardScreen(
     val context = LocalContext.current
     val defaultNet = networkOverview.defaultNetwork
     val statusColors = LocalEtherLinkStatusColors.current
+    val glass = LocalEtherLinkGlass.current
+
+    val readinessProgress = when {
+        ethernetState.isInternetReady -> 1f
+        ethernetState.status == EthernetLinkStatus.CONNECTED_UNVALIDATED -> 0.68f
+        ethernetState.status == EthernetLinkStatus.LINK_NO_INTERNET -> 0.42f
+        defaultNet?.isValidated == true -> 0.56f
+        defaultNet != null -> 0.30f
+        else -> 0.08f
+    }
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Minimal Premium Top Bar
+        // Minimal Signature Top Bar
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -113,14 +122,19 @@ fun DashboardScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "EtherLink",
+                        text = buildAnnotatedString {
+                            append("EtherLink")
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                append(".")
+                            }
+                        },
                         style = MaterialTheme.typography.headlineLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = when {
-                            ethernetState.isInternetReady -> "Wired connection active"
+                            ethernetState.isInternetReady -> "Wired Ethernet active"
                             defaultNet != null -> "On ${defaultNet.transport.displayName} • Ready for USB Ethernet"
                             else -> "USB Ethernet Internet Manager"
                         },
@@ -130,11 +144,17 @@ fun DashboardScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.size(42.dp)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.dp,
+                            Brush.verticalGradient(listOf(glass.cardRimStart, glass.cardRimEnd)),
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     IconButton(
                         onClick = onRefresh,
@@ -143,7 +163,7 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.Filled.Refresh,
                             contentDescription = "Refresh network status",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -151,113 +171,141 @@ fun DashboardScreen(
             }
         }
 
-        // Elegant Hero Status Card (Theme-aware dark scrim for crisp text in both Light & Dark!)
+        // Signature Aurora Indigo Liquid-Glass Hero Card
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .clickable(onClick = onNavigateToEthernet)
-                    .testTag("dashboard_hero_card")
+            AuroraHeroCard(
+                onClick = onNavigateToEthernet,
+                cornerRadius = 26.dp,
+                contentPadding = 20.dp,
+                showDeckLayer = true,
+                showPlusGrid = true,
+                modifier = Modifier.testTag("dashboard_hero_card")
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_topology_hero_1797925146016),
-                    contentDescription = "Ethernet to Wi-Fi network topology",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(194.dp)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(194.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                0.0f to Color(0xFF040A16).copy(alpha = 0.96f),
-                                0.62f to Color(0xFF040A16).copy(alpha = 0.78f),
-                                1.0f to Color(0xFF040A16).copy(alpha = 0.25f)
-                            )
-                        )
-                )
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(194.dp)
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.16f))
+                                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Cable,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = when (ethernetState.status) {
+                                    EthernetLinkStatus.CONNECTED_VALIDATED -> "Wired Internet Active"
+                                    EthernetLinkStatus.CONNECTED_UNVALIDATED -> "Link Up • Verifying"
+                                    EthernetLinkStatus.LINK_NO_INTERNET -> "Cable Up • No WAN"
+                                    EthernetLinkStatus.DISCONNECTED -> "Ready to Connect"
+                                },
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = when {
+                                    ethernetState.isAvailable ->
+                                        "${ethernetState.interfaceName ?: "eth"} • ${LinkPropertiesParser.stripPrefixLength(ethernetState.primaryIpv4) ?: "No IP assigned"}"
+                                    latestSpeedTest?.downloadMbps != null ->
+                                        "Last test ${Formatters.formatMbps(latestSpeedTest.downloadMbps)} Mbps on ${latestSpeedTest.transportUsed}"
+                                    defaultNet != null ->
+                                        "Plug in a USB-C Ethernet adapter anytime"
+                                    else ->
+                                        "Router → RJ45 → USB-C Adapter"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFDCE3FA),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                     StatusPill(
                         text = ethernetStatusLabel(ethernetState.status),
                         tone = ethernetStatusTone(ethernetState.status),
-                        pulse = ethernetState.isAvailable
+                        pulse = ethernetState.isAvailable,
+                        compact = true
                     )
-                    Column {
-                        Text(
-                            text = when (ethernetState.status) {
-                                EthernetLinkStatus.CONNECTED_VALIDATED -> "Wired Internet Active"
-                                EthernetLinkStatus.CONNECTED_UNVALIDATED -> "Link Up • Verifying"
-                                EthernetLinkStatus.LINK_NO_INTERNET -> "Cable Connected • No WAN"
-                                EthernetLinkStatus.DISCONNECTED -> "Ready to Connect"
-                            },
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = when {
-                                ethernetState.isAvailable ->
-                                    "${ethernetState.interfaceName ?: "eth"} • ${LinkPropertiesParser.stripPrefixLength(ethernetState.primaryIpv4) ?: "No IP assigned"}"
-                                defaultNet != null ->
-                                    "Plug in a USB-C Ethernet adapter anytime"
-                                else ->
-                                    "Connect Router → RJ45 → USB-C Adapter"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFD0E2F7),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = onNavigateToSpeedTest,
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF00DDF7),
-                                contentColor = Color(0xFF031522)
-                            ),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .height(40.dp)
-                                .testTag("hero_speed_test_button")
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                FrostedProgressBar(progress = readinessProgress, height = 6.dp)
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.94f),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clickable(onClick = onNavigateToSpeedTest)
+                            .testTag("hero_speed_test_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Filled.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                Icons.Filled.Speed,
+                                contentDescription = null,
+                                tint = Color(0xFF1E2960),
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Speed Test", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "Speed Test",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFF1E2960),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                        OutlinedButton(
-                            onClick = onNavigateToSharing,
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .height(40.dp)
-                                .testTag("hero_share_button")
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+                        modifier = Modifier
+                            .height(40.dp)
+                            .clickable(onClick = onNavigateToSharing)
+                            .testTag("hero_share_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Share", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                "Share",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
             }
         }
 
-        // Clean At-a-Glance Summary (Just 4 calm essential cards!)
+        // Extra spacing for the layered deck shadow beneath the hero card
         item {
+            Spacer(modifier = Modifier.height(2.dp))
             SectionHeader(
-                title = "AT A GLANCE",
+                title = "At a Glance",
                 actionLabel = "Run Test",
                 onActionClick = onNavigateToSpeedTest
             )
@@ -284,7 +332,7 @@ fun DashboardScreen(
                         value = Formatters.formatMbps(latestSpeedTest?.uploadMbps),
                         unit = if (latestSpeedTest?.uploadMbps != null) "Mbps" else null,
                         icon = Icons.Filled.ArrowUpward,
-                        accent = MaterialTheme.colorScheme.secondary,
+                        accent = MaterialTheme.colorScheme.primary,
                         subtitle = latestSpeedTest?.serverName ?: "Tap to measure",
                         modifier = Modifier.weight(1f),
                         onClick = onNavigateToSpeedTest
@@ -326,7 +374,7 @@ fun DashboardScreen(
         }
 
         // Quick Tools Row
-        item { SectionHeader(title = "TOOLS") }
+        item { SectionHeader(title = "Tools") }
 
         item {
             Row(
@@ -388,8 +436,10 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = onNavigateToMonitor,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth().height(42.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
                 ) {
                     Text("Open Full Live Monitor")
                 }
@@ -451,7 +501,7 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { SystemSettingsNavigator.openInternetPanelOrSettings(context) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(44.dp)
@@ -477,13 +527,19 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    val glass = LocalEtherLinkGlass.current
+    val shape = RoundedCornerShape(20.dp)
+    Box(
         modifier = modifier
-            .height(78.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.85f))
+            .height(82.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(glass.cardRimStart, glass.cardRimEnd)),
+                shape
+            )
+            .clickable(onClick = onClick)
     ) {
         Column(
             modifier = Modifier
@@ -492,20 +548,14 @@ private fun QuickActionTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+            GlassIconSquircle(
+                icon = icon,
+                contentDescription = title,
+                tint = MaterialTheme.colorScheme.primary,
+                size = 36.dp,
+                iconSize = 18.dp,
+                cornerRadius = 11.dp
+            )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = title,
